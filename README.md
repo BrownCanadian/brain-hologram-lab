@@ -59,22 +59,14 @@ It gets its own Dock icon and window, like a normal app. It needs an internet co
 
 The website has a **Mac app** button (top right) that downloads the latest release. It links to `releases/latest/download/Brain-Hologram-Lab-arm64.dmg` and `...-x64.dmg` in this repo; if you copy the repo, change `RELEASE` at the top of the download section in `site/js/app.js`.
 
-To make a new release, push a version tag (steps below). To grab a test build without releasing:
+To make a release, see below. To grab a test build without releasing:
 
 
 1. Open the **Actions** tab → **Build Mac app** → **Run workflow**. It takes a few minutes.
 2. Open the finished run and download **Brain-Hologram-Lab-mac** under Artifacts (you need to be signed in to GitHub). Inside are two `.dmg` files: `Brain-Hologram-Lab-arm64.dmg` is for Apple Silicon Macs (M1 and later); `Brain-Hologram-Lab-x64.dmg` is for Intel Macs.
 3. Open the `.dmg` and drag **Brain Hologram Lab** into **Applications**.
 
-To publish a release (this is what the website's download button points to), push a version tag and the workflow attaches the `.dmg` files to a GitHub Release. Bump `version` in `desktop/package.json` first for later releases:
-
-```bash
-git tag v1.0.0
-```
-
-```bash
-git push origin v1.0.0
-```
+**To publish a release** (this is what the website's download button points to): **Actions → Build Mac app → Run workflow**, type a version such as `v1.0.0` in **Release version**, and click **Run workflow**. A few minutes later the `.dmg` files are on the repo's Releases page and the button works. Pushing a tag (`git tag v1.0.0`, then `git push origin v1.0.0`) or creating a release on the Releases page does the same. For later releases, bump `version` in `desktop/package.json` first.
 
 **First launch:** the app is not signed with a paid Apple Developer ID, so macOS will block it the first time. Try to open it once, then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. Or run this once in Terminal:
 

@@ -1,9 +1,17 @@
 # Builds the Mac app (.dmg for Apple Silicon and for Intel) on a GitHub-hosted Mac.
-# Run it from the Actions tab ("Run workflow"), or push a tag like v1.0.0 to also attach the .dmg files to a Release.
+# Actions tab -> "Build Mac app" -> "Run workflow":
+#   - leave "Release version" empty for a test build (download it from the run's Artifacts), or
+#   - type a version such as v1.0.0 to publish a GitHub Release, which the website's download button links to.
+# Pushing a tag like v1.0.0, or creating a release on the Releases page, also attaches the .dmg files.
 name: Build Mac app
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release version to publish, e.g. v1.0.0 (leave empty for a test build)'
+        required: false
+        default: ''
   push:
     tags: ['v*']
 
@@ -30,8 +38,14 @@ jobs:
           name: Brain-Hologram-Lab-mac
           path: desktop/dist/*.dmg
           if-no-files-found: error
-      - name: Attach to a GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish to a GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "Brain Hologram Lab $GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ inputs.release != '' && inputs.release || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg --clobber
+          else
+            gh release create "$TAG" dist/*.dmg --target "$GITHUB_SHA" --title "Brain Hologram Lab $TAG" --generate-notes
+          fi
