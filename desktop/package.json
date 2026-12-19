@@ -43,7 +43,8 @@
       "gatekeeperAssess": false
     },
     "dmg": {
-      "title": "Brain Hologram Lab"
+      "title": "Brain Hologram Lab",
+      "artifactName": "Brain-Hologram-Lab-${arch}.${ext}"
     },
     "publish": null
   }

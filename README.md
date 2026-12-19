@@ -55,13 +55,18 @@ Needs macOS Sonoma (14) or later and the site deployed (see above).
 
 It gets its own Dock icon and window, like a normal app. It needs an internet connection.
 
-### Option B: download the real app from GitHub (works offline)
+### Option B: download the real app (works offline)
+
+The website has a **Mac app** button (top right) that downloads the latest release. It links to `releases/latest/download/Brain-Hologram-Lab-arm64.dmg` and `...-x64.dmg` in this repo; if you copy the repo, change `RELEASE` at the top of the download section in `site/js/app.js`.
+
+To make a new release, push a version tag (steps below). To grab a test build without releasing:
+
 
 1. Open the **Actions** tab → **Build Mac app** → **Run workflow**. It takes a few minutes.
-2. Open the finished run and download **Brain-Hologram-Lab-mac** under Artifacts. Inside are two `.dmg` files: the one with `arm64` in its name is for Apple Silicon Macs (M1 and later); the other is for Intel Macs.
+2. Open the finished run and download **Brain-Hologram-Lab-mac** under Artifacts (you need to be signed in to GitHub). Inside are two `.dmg` files: `Brain-Hologram-Lab-arm64.dmg` is for Apple Silicon Macs (M1 and later); `Brain-Hologram-Lab-x64.dmg` is for Intel Macs.
 3. Open the `.dmg` and drag **Brain Hologram Lab** into **Applications**.
 
-To publish it as a proper download, push a version tag and the workflow attaches the `.dmg` files to a GitHub Release:
+To publish a release (this is what the website's download button points to), push a version tag and the workflow attaches the `.dmg` files to a GitHub Release. Bump `version` in `desktop/package.json` first for later releases:
 
 ```bash
 git tag v1.0.0

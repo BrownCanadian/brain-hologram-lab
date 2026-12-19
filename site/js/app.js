@@ -7,6 +7,18 @@ const narrow = () => window.matchMedia('(max-width:1099px)').matches;
 const msg = t => { const m = $('loadmsg'); if (m) m.textContent = t; };
 let B, N, Sy, caseOn = null, hot = {};
 
+/* ---------- Mac app download (from the latest GitHub Release) ---------- */
+const RELEASE = 'https://github.com/BrownCanadian/brain-hologram-lab/releases/latest/download/';
+function setupMac() {
+  if (/Electron/.test(navigator.userAgent) || !$('macD')) return; // already inside the Mac app
+  $('dlArm').href = RELEASE + 'Brain-Hologram-Lab-arm64.dmg';
+  $('dlIntel').href = RELEASE + 'Brain-Hologram-Lab-x64.dmg';
+  $('macB').hidden = false;
+  app.macOK = !BL.coarse || /Macintosh/.test(navigator.userAgent);
+  $('macD').addEventListener('click', e => { if (e.target === $('macD')) $('macD').close(); });
+}
+function openMac() { const d = $('macD'); d.showModal ? d.showModal() : d.setAttribute('open', ''); }
+
 /* ---------- helpers ---------- */
 const chipNT = n => `<button class="chip" data-nt="${n}"><span class="dot" style="color:${BL.NT[n].color}"></span>${BL.NT[n].name}</button>`;
 const chipGo = id => S[id] ? `<button class="chip" data-go="${id}">${S[id].name}</button>` : '';
@@ -64,6 +76,7 @@ function welcomeHTML() {
     <div>${['hippocampus', 'amygdala', 'pfc', 'vta', 'thalamus', 'cerebellum', 'broca', 'callosum'].map(chipGo).join('')}</div>
     <h4>Watch chemistry flow</h4>
     <div>${['dopamine', 'serotonin', 'visual', 'motor'].map(chipPath).join('')}</div>
+    ${app.macOK ? '<h4>Take it offline</h4><div><button class="chip" data-mac="1">Get the Mac app</button></div>' : ''}
   </div>`;
 }
 function pathHTML(key) {
@@ -355,6 +368,8 @@ function bind() {
     const t = e.target.closest('button,[data-href]'); if (!t) return;
     const d = t.dataset;
     if (d.href) { location.hash = d.href; return; }
+    if (d.mac || t.id === 'macB') { openMac(); return; }
+    if (d.macclose) { $('macD').close(); return; }
     if (d.go) { if (app.view !== 'explore' && app.view !== 'cases' && app.view !== 'quiz') location.hash = '#explore'; $('qres').innerHTML = ''; select(d.go, 'list'); return; }
     if (d.nt) { $('qres').innerHTML = ''; openNT(d.nt); return; }
     if (d.path) { $('qres').innerHTML = ''; if (app.view !== 'explore') location.hash = '#explore'; togglePath(d.path, true); return; }
@@ -435,7 +450,7 @@ function bind() {
 function start(data) {
   hot = data || {};
   if (typeof THREE === 'undefined' || !THREE.OrbitControls || !THREE.EffectComposer) { msg('Couldn’t load the 3D engine. Check your connection and reload the page.'); return; }
-  bind();
+  bind(); setupMac();
   if (!BL.core.init()) {
     msg('This device can’t show WebGL 3D. The Synapse lab still works.');
     Sy = BL.synapse; Sy.init(); setTimeout(() => { $('loader').classList.add('done'); location.hash = '#synapse'; setView('synapse'); }, 1200);
