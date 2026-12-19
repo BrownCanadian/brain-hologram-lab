@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain hologram lab</title>
+<meta name="description" content="An interactive holographic 3D brain lab for psychology students. Rotate, explode, slice and drag apart a glowing brain model, click any structure for its functions, damage effects, disorders and classic studies, and watch dopamine, serotonin, norepinephrine and acetylcholine pathways flow. Also fires a 3D neuron's action potential, simulates drugs at a synapse, and has quizzes and case files. Looks like a futuristic teal hologram projector, like an anatomy atlas or neuroscience simulator.">
+<meta name="theme-color" content="#03141a">
+<meta property="og:title" content="Brain hologram lab">
+<meta property="og:description" content="Dissect a holographic 3D brain, fire a neuron, test drugs at a synapse, and quiz yourself. Built for psychology students.">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brain Lab">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="explore">
+<header id="top">
+  <a class="brand" href="#explore" aria-label="Brain hologram lab home">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><ellipse cx="16" cy="27" rx="11" ry="3" fill="none" stroke="currentColor" stroke-opacity=".5"/><path d="M9 21c-3-1-4-4-3-7 0-3 2-5 5-6 1-2 4-3 6-2 2-1 5 0 6 2 3 1 4 4 3 7 1 3-1 6-4 6-2 1-4 1-6 0-2 1-5 1-7 0z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 7v15M11 12c2 1 3 3 2 5M21 12c-2 1-3 3-2 5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity=".7"/></svg>
+    <span>Brain hologram lab</span>
+  </a>
+  <nav id="nav" class="scroll">
+    <a href="#explore" data-v="explore">Explore</a>
+    <a href="#neuron" data-v="neuron">Neuron</a>
+    <a href="#synapse" data-v="synapse">Synapse</a>
+    <a href="#quiz" data-v="quiz">Quiz</a>
+    <a href="#cases" data-v="cases">Cases</a>
+  </nav>
+</header>
+
+<main id="app">
+  <aside id="left" class="panel">
+    <!-- EXPLORE -->
+    <div class="pv" data-v="explore">
+      <div class="srch">
+        <input id="q" type="search" placeholder="Search: memory, fear, dopamine…" autocomplete="off" aria-label="Search structures">
+        <div id="qres" role="listbox"></div>
+      </div>
+      <section class="grp">
+        <h3>Cortex display</h3>
+        <div class="seg" id="cmode">
+          <button data-m="holo" class="on">Hologram</button><button data-m="lobes">Lobes</button><button data-m="func">Functional</button>
+        </div>
+      </section>
+      <section class="grp">
+        <h3>Systems</h3>
+        <div class="chips" id="sysf"></div>
+      </section>
+      <section class="grp">
+        <h3>Dissect</h3>
+        <label class="rng"><span>Explode parts</span><input id="explode" type="range" min="0" max="100" value="0"></label>
+        <label class="rng"><span>Split hemispheres</span><input id="split" type="range" min="0" max="100" value="0"></label>
+        <label class="rng"><span>Cortex opacity</span><input id="cop" type="range" min="0" max="100" value="100"></label>
+        <div class="sub">Slice like an MRI</div>
+        <div class="seg" id="slice">
+          <button data-s="none" class="on">Off</button><button data-s="x">Sagittal</button><button data-s="z">Coronal</button><button data-s="y">Axial</button>
+        </div>
+        <label class="rng" id="slicew" hidden><span>Slice position</span><input id="slicepos" type="range" min="0" max="100" value="50"></label>
+      </section>
+      <section class="grp">
+        <h3>Chemical pathways and circuits</h3>
+        <div id="paths" class="plist"></div>
+      </section>
+      <section class="grp">
+        <h3>Hands-on</h3>
+        <div class="btns">
+          <button id="dragT" class="tg">Move parts</button>
+          <button id="puzzleB">Rebuild challenge</button>
+          <button id="labelsT" class="tg on">Labels</button>
+          <button id="spinT" class="tg">Auto-rotate</button>
+          <button id="glowT" class="tg on">Glow</button>
+          <button id="resetB">Reset all</button>
+        </div>
+      </section>
+      <section class="grp">
+        <h3>Camera</h3>
+        <div class="btns sm" id="views">
+          <button data-cam="left">Left</button><button data-cam="right">Right</button><button data-cam="front">Front</button><button data-cam="back">Back</button><button data-cam="top">Top</button><button data-cam="bottom">Bottom</button><button data-cam="medial">Midline</button>
+        </div>
+      </section>
+      <section class="grp">
+        <h3>All structures</h3>
+        <div class="prog"><div id="progbar"></div></div>
+        <p class="sub" id="progtxt">Explored 0 of 42</p>
+        <div id="index"></div>
+      </section>
+    </div>
+
+    <!-- NEURON -->
+    <div class="pv" data-v="neuron" hidden>
+      <h2>Fire a neuron</h2>
+      <p class="lead">Send inputs into the dendrites and watch them add up at the axon hillock. Reach threshold and an action potential races down the axon.</p>
+      <section class="grp">
+        <h3>Inputs</h3>
+        <div class="btns">
+          <button id="nEx" class="big ex">Excite (EPSP)</button>
+          <button id="nIn" class="big in">Inhibit (IPSP)</button>
+          <button id="nSt" class="big">Strong stimulus</button>
+        </div>
+        <p class="sub">Tap Excite three times quickly for temporal summation.</p>
+        <label class="rng"><span>Steady drive (rate law)</span><input id="nDrive" type="range" min="0" max="100" value="0"></label>
+      </section>
+      <section class="grp">
+        <h3>Axon</h3>
+        <div class="seg" id="nMy"><button data-my="1" class="on">Myelinated</button><button data-my="0">Unmyelinated</button></div>
+        <label class="rng"><span>Slow motion</span><input id="nSpeed" type="range" min="1" max="12" value="4"></label>
+        <div class="btns"><button id="nLab" class="tg on">Labels</button><button id="toSyn">Zoom into the synapse</button></div>
+      </section>
+      <section class="grp stats" id="nStats"></section>
+      <section class="grp">
+        <h3>Key ideas</h3>
+        <div id="ideas"></div>
+      </section>
+    </div>
+
+    <!-- SYNAPSE -->
+    <div class="pv" data-v="synapse" hidden>
+      <h2>Synapse lab</h2>
+      <p class="lead">Pick a neurotransmitter, fire the terminal, then add drugs and see what changes in the cleft.</p>
+      <section class="grp">
+        <h3>Neurotransmitter</h3>
+        <div class="chips nt" id="ntPick"></div>
+      </section>
+      <section class="grp">
+        <h3>Fire</h3>
+        <button id="sFire" class="big ex wide">Send action potential</button>
+        <div class="sub">Automatic firing</div>
+        <div class="seg" id="sAuto"><button data-r="0" class="on">Off</button><button data-r="0.5">Slow</button><button data-r="1.2">Medium</button><button data-r="3">Fast</button></div>
+      </section>
+      <section class="grp">
+        <h3>Drugs for this transmitter</h3>
+        <div id="drugPick" class="plist"></div>
+      </section>
+      <section class="grp">
+        <div class="btns"><button id="sLab" class="tg on">Labels</button><button id="sReset">Clear synapse</button></div>
+      </section>
+      <section class="grp stats" id="sStats"></section>
+    </div>
+
+    <!-- QUIZ -->
+    <div class="pv" data-v="quiz" hidden>
+      <div id="quiz"></div>
+    </div>
+
+    <!-- CASES -->
+    <div class="pv" data-v="cases" hidden>
+      <h2>Case files</h2>
+      <p class="lead">Famous patients and disorders that shaped psychology. Open one to light up the brain areas involved.</p>
+      <div id="caseList"></div>
+    </div>
+  </aside>
+
+  <section id="stage" aria-label="3D view">
+    <canvas id="gl"></canvas>
+    <canvas id="syn"></canvas>
+    <div id="labels"></div>
+    <div id="tip" hidden></div>
+    <div id="hud"></div>
+    <div id="loader"><div class="ring"></div><p id="loadmsg">Loading the 3D engine…</p></div>
+  </section>
+
+  <aside id="right" class="panel">
+    <div class="pv" data-v="explore quiz" ><div id="info"></div></div>
+    <div class="pv" data-v="neuron" hidden>
+      <h3 class="first">Membrane recording at the axon hillock</h3>
+      <canvas id="scope" class="scope"></canvas>
+      <div id="chan" class="chan"></div>
+      <h3>Ions at the membrane</h3>
+      <canvas id="ions" class="scope ions"></canvas>
+      <div id="ninfo"></div>
+    </div>
+    <div class="pv" data-v="synapse" hidden><div id="sinfo"></div></div>
+    <div class="pv" data-v="cases" hidden><div id="cinfo"></div></div>
+  </aside>
+</main>
+
+<script src="vendor/three/three.min.js"></script>
+<script src="vendor/three/OrbitControls.js"></script>
+<script src="vendor/three/CopyShader.js"></script>
+<script src="vendor/three/LuminosityHighPassShader.js"></script>
+<script src="vendor/three/EffectComposer.js"></script>
+<script src="vendor/three/ShaderPass.js"></script>
+<script src="vendor/three/RenderPass.js"></script>
+<script src="vendor/three/UnrealBloomPass.js"></script>
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/core.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/neuron.js"></script>
+<script src="js/synapse.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

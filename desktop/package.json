@@ -1,0 +1,50 @@
+{
+  "name": "brain-hologram-lab",
+  "productName": "Brain Hologram Lab",
+  "version": "1.0.0",
+  "description": "Interactive holographic 3D brain lab for psychology students, as a desktop app.",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "app": "electron-builder --mac --dir",
+    "dist": "electron-builder --mac --arm64 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.brainhologramlab.desktop",
+    "productName": "Brain Hologram Lab",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../site",
+        "to": "site"
+      }
+    ],
+    "afterPack": "./adhoc-sign.js",
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "target": [
+        "dmg"
+      ],
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "Brain Hologram Lab"
+    },
+    "publish": null
+  }
+}

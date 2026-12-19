@@ -1,0 +1,3 @@
+# Netlify: no build step, just serve the site/ folder.
+[build]
+  publish = "site"
