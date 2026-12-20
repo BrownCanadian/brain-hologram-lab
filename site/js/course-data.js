@@ -3,7 +3,7 @@
 {
 const BL = window.BL;
 const ul = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
-const tbl = (head, rows) => `<div class="ktbl"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const tbl = (head, rows) => `<div class="ktbl"><table>${head.some(h => h) ? `<thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const key = t => `<div class="box tip"><h4>Remember</h4><p>${t}</p></div>`;
 const chain = a => `<ol class="kchain">${a.map(x => `<li>${x}</li>`).join('')}</ol>`;
 
