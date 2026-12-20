@@ -104,11 +104,14 @@ function select(id, how) {
   B.select(id, { fly: how !== 'click' });
   markExplored(id);
   if (app.view === 'cases') { $('cinfo').innerHTML = `<button class="chip" data-back="1">← Back to the case</button>` + infoHTML(id); }
+  else if (app.view === 'course') BL.course.structure(infoHTML(id));
   else renderInfo(id);
   if (how !== 'click' || narrow()) scrollToRight();
   hud();
 }
 app.select = select;
+app.markExplored = markExplored;
+app.scrollToRight = scrollToRight;
 
 /* ---------- index and search ---------- */
 function renderIndex() {
@@ -134,6 +137,7 @@ function search(q) {
     res.push({ sc: 95, html: `<button data-nt="${k}">${BL.NT[k].name} at the synapse<small>Open the Synapse lab</small></button>` });
     if (BL.PATH[k]) res.push({ sc: 96, html: `<button data-path="${k}">${BL.PATH[k].name} pathways<small>Watch it flow through the brain</small></button>` });
   }
+  if (BL.course) res.push(...BL.course.search(q));
   for (const c of BL.CASES) if ((c.name + ' ' + c.text).toLowerCase().includes(q)) res.push({ sc: c.name.toLowerCase().includes(q) ? 90 : 20, html: `<button data-case="${c.id}">${c.name}<small>Case file · ${c.sub}</small></button>` });
   res.sort((a, b) => b.sc - a.sc);
   out.innerHTML = res.slice(0, 8).map(r => r.html).join('') || '<button disabled>No matches yet<small>Try a function like “fear” or “movement”</small></button>';
@@ -241,28 +245,32 @@ function quizMenu() {
       <button data-qmode="mixed" class="big"><span>Mixed round<small>Half find-it-in-3D, half concepts</small></span></button>
       <button data-qmode="locate" class="big"><span>Find it in 3D<small>Click the right structure on the brain</small></span></button>
       <button data-qmode="mcq" class="big"><span>Concepts<small>Functions, action potentials, drugs, cases</small></span></button>
-    </div>${best != null ? `<p class="sub">Your best round: ${best} of 10</p>` : ''}`;
+    </div>${best != null ? `<p class="sub">Your best round: ${best} of 10</p>` : ''}
+    <h3 style="margin-top:22px">${BL.C351.course} units</h3>
+    <div class="btns sm">${BL.C351.units.map(u => `<button data-qmode="c351:${u.id}">${u.code}</button>`).join('')}<button data-qmode="c351:all">All</button></div>
+    <p class="sub">Concept questions from your unit notes, plus find-it-on-the-brain.</p>`;
   $('info').innerHTML = quizSide();
 }
+const bestKey = () => Q.mode.startsWith('c351:') ? 'best-' + Q.mode : 'best';
 function quizStart(mode) {
   Q.mode = mode; Q.i = 0; Q.score = 0; Q.miss = []; Q.done = false;
   const loc = shuffle(BL.LOCATE.slice()).map(([id, q]) => ({ type: 'loc', id, q }));
   const mc = shuffle(BL.MCQ.slice()).map(([q, opts, a, why, show]) => ({ type: 'mcq', q, opts, a, why, show }));
-  Q.list = mode === 'locate' ? loc.slice(0, 10) : mode === 'mcq' ? mc.slice(0, 10) : shuffle([...loc.slice(0, 5), ...mc.slice(0, 5)]);
+  Q.list = mode.startsWith('c351:') ? BL.course.quizList(mode.slice(5)) : mode === 'locate' ? loc.slice(0, 10) : mode === 'mcq' ? mc.slice(0, 10) : shuffle([...loc.slice(0, 5), ...mc.slice(0, 5)]);
   quizShow();
 }
 function quizShow() {
   const q = Q.list[Q.i], st = B.st; Q.tries = 0; Q.answered = false;
   st.sel = null; st.focus = null; st.ghost = null; st.iso = null; B.select(null);
-  BL.AREA.sel.value = -1; quizLabels(q.type !== 'loc');
-  const head = `<div class="qmeta"><span>Question ${Q.i + 1} of ${Q.list.length}</span><span>Score ${Q.score}</span></div>`;
+  B.setAreas([]); quizLabels(q.type !== 'loc');
+  const head = `<div class="qmeta"><span>${Q.mode.startsWith('c351:') ? BL.course.unitName(Q.mode.slice(5)) + ' · ' : ''}Question ${Q.i + 1} of ${Q.list.length}</span><span>Score ${Q.score}</span></div>`;
   if (q.type === 'loc') {
     const s = S[q.id], deep = s.cover === 'cortex' || s.cover === 'stem';
     st.explode = 0; st.split = 0; st.cop = deep ? 0.15 : 1; $('cop').value = Math.round(st.cop * 100); $('explode').value = 0; $('split').value = 0;
     st.sys = 'all'; st.pathsOn.clear(); B.setMode('holo'); setSeg('cmode', 'm', 'holo');
     if (s.cover === 'stem') st.ghost = 'stem';
-    if (q.id === 'cingulate') { st.split = 0.8; st.cop = 1; }
-    $('quiz').innerHTML = `<div class="qcard">${head}<div class="locate">${q.q}</div><p class="hint">Click it on the hologram. ${deep ? 'The cortex has been made see-through for you.' : ''} ${q.id === 'cingulate' ? 'The hemispheres have been pulled apart.' : ''}</p><div id="qfb"></div><div class="btns"><button data-q="skip">Show me</button></div></div>`;
+    if (q.id === 'cingulate' || B.AREA_HOST[q.id] === 'cingulate') { st.split = 0.8; st.cop = 1; }
+    $('quiz').innerHTML = `<div class="qcard">${head}<div class="locate">${q.q}</div><p class="hint">Click it on the hologram. ${deep ? 'The cortex has been made see-through for you.' : ''} ${q.id === 'cingulate' || q.id === 'acc' ? 'The hemispheres have been pulled apart.' : ''}</p><div id="qfb"></div><div class="btns"><button data-q="skip">Show me</button></div></div>`;
     B.on.pick = h => {
       if (Q.answered || !h) return !!h;
       const got = h.area && B.AREA_IDS[h.area] === q.id ? q.id : h.part.base;
@@ -295,16 +303,18 @@ function quizAnswer(ok, note) {
   const btns = $('quiz').querySelector('.btns'); if (btns) btns.remove();
   $('qfb').insertAdjacentHTML('afterend', `<div class="btns"><button data-q="next" class="big ex">${Q.i + 1 < Q.list.length ? 'Next question' : 'See my score'}</button></div>`);
   if (id) { B.select(id, { fly: true }); B.flash(id); markExplored(id); renderInfo(id); }
+  else if (Q.mode.startsWith('c351:')) $('info').innerHTML = `<div class="info"><div class="kick"><span class="tag">${BL.C351.course} · Unit ${q.unit}</span></div><h2>Why</h2><p class="role">${q.why}</p><div><button class="chip" data-href="#course">Open the unit notes</button></div></div>`;
   else $('info').innerHTML = `<div class="info"><h2>Neuron and synapse</h2><p class="role">${q.why}</p><div><button class="chip" data-href="#neuron">Open the Neuron lab</button><button class="chip" data-href="#synapse">Open the Synapse lab</button></div></div>`;
   scrollToRight();
 }
+app.quizStart = quizStart;
 function quizEnd() {
   B.on.pick = null; B.st.cop = 1; $('cop').value = 100; B.st.ghost = null; B.st.split = 0; quizLabels(true);
-  const best = Math.max(BL.store.get('best', 0) || 0, Q.score); BL.store.set('best', best);
+  const best = Math.max(BL.store.get(bestKey(), 0) || 0, Q.score); BL.store.set(bestKey(), best);
   const verdict = Q.score >= 9 ? 'Exam ready.' : Q.score >= 7 ? 'Solid. Review the misses below.' : Q.score >= 5 ? 'Getting there.' : 'Worth another lap through Explore.';
   $('quiz').innerHTML = `<div class="qcard"><div class="score">${Q.score}/10</div><p class="role">${verdict}</p><p class="sub">Best round: ${best} of 10</p>
     ${Q.miss.length ? `<h4>Review these</h4><ul>${Q.miss.map(m => `<li>${m.type === 'loc' ? m.q : m.q} <b>${m.type === 'loc' ? S[m.id].name : m.opts[m.a]}</b></li>`).join('')}</ul>` : ''}
-    <div class="btns"><button data-qmode="${Q.mode}" class="big ex">Play again</button><button data-q="menu">Change mode</button></div></div>`;
+    <div class="btns"><button data-qmode="${Q.mode}" class="big ex">Play again</button><button data-q="menu">Change mode</button>${Q.mode.startsWith('c351:') ? '<button data-href="#course">Back to the notes</button>' : ''}</div></div>`;
 }
 
 /* ---------- cases ---------- */
@@ -315,7 +325,7 @@ function openCase(id) {
   const c = BL.CASES.find(x => x.id === id); if (!c) return;
   caseOn = id; const st = B.st;
   st.focus = new Set([...c.hi, ...c.hi.filter(h => S[h].kind === 'area').map(h => S[h].lobe)]); st.pathsOn = new Set(c.paths || []); st.sel = null; st.iso = null; st.ghost = null; st.explode = 0; st.split = 0; st.cop = 1; B.select(null);
-  BL.AREA.sel.value = c.hi.map(h => B.AREA_IDS.indexOf(h)).find(i => i > 0) ?? -1;
+  B.setAreas(c.hi.filter(h => S[h].kind === 'area'));
   B.setMode('holo'); setSeg('cmode', 'm', 'holo');
   $('cinfo').innerHTML = `<div class="info"><div class="kick"><span class="tag">${c.sub}</span></div><h2>${c.name}</h2><p class="role">${c.text}</p>
     <div class="box tip"><h4>Takeaway</h4><p>${c.take}</p></div>
@@ -334,7 +344,7 @@ function caseWelcome() {
 }
 
 /* ---------- routing ---------- */
-const VIEWS = ['explore', 'neuron', 'synapse', 'quiz', 'cases'];
+const VIEWS = ['explore', 'neuron', 'synapse', 'quiz', 'cases', 'course'];
 let statTimer = 0;
 function setView(v) {
   if (!VIEWS.includes(v)) v = 'explore';
@@ -345,17 +355,19 @@ function setView(v) {
   $('tip').hidden = true;
   document.querySelectorAll('#labels .lb').forEach(l => l.style.display = 'none');
   if (!B) return;
-  if (prev === 'cases' && v !== 'cases') { B.st.focus = null; B.st.pathsOn.clear(); renderPaths(); caseOn = null; BL.AREA.sel.value = -1; }
+  if (prev === 'cases' && v !== 'cases') { B.st.focus = null; B.st.pathsOn.clear(); renderPaths(); caseOn = null; B.setAreas([]); }
+  if (prev === 'course' && v !== 'course') BL.course.leave();
   if (prev === 'quiz' && v !== 'quiz') { B.on.pick = null; B.st.cop = +$('cop').value / 100; B.st.ghost = null; quizLabels(true); }
   if (v !== 'explore' && (B.st.puzzle || B.st.drag)) { if (B.st.puzzle) { B.puzzleEnd(); B.view('start'); } B.st.drag = false; $('dragT').classList.remove('on'); }
   clearInterval(statTimer);
   if (v === 'synapse') { BL.core.use(null); renderNT(); Sy.start(); }
   else { Sy.stop(); }
   if (v === 'neuron') { BL.core.use('neuron'); neuronStats(); statTimer = setInterval(neuronStats, 200); }
-  if (['explore', 'quiz', 'cases'].includes(v)) BL.core.use('brain');
+  if (['explore', 'quiz', 'cases', 'course'].includes(v)) BL.core.use('brain');
   if (v === 'explore') { renderInfo(B.st.sel); }
   if (v === 'quiz') quizMenu();
   if (v === 'cases') { renderCases(); caseWelcome(); }
+  if (v === 'course' && prev !== 'course') BL.course.enter();
   hud();
   requestAnimationFrame(() => BL.core.resize());
   hot.view = v;
@@ -370,7 +382,7 @@ function bind() {
     if (d.href) { location.hash = d.href; return; }
     if (d.mac || t.id === 'macB') { openMac(); return; }
     if (d.macclose) { $('macD').close(); return; }
-    if (d.go) { if (app.view !== 'explore' && app.view !== 'cases' && app.view !== 'quiz') location.hash = '#explore'; $('qres').innerHTML = ''; select(d.go, 'list'); return; }
+    if (d.go) { if (!['explore', 'cases', 'quiz', 'course'].includes(app.view)) location.hash = '#explore'; $('qres').innerHTML = ''; select(d.go, 'list'); return; }
     if (d.nt) { $('qres').innerHTML = ''; openNT(d.nt); return; }
     if (d.path) { $('qres').innerHTML = ''; if (app.view !== 'explore') location.hash = '#explore'; togglePath(d.path, true); return; }
     if (d.case) { $('qres').innerHTML = ''; if (app.view !== 'cases') location.hash = '#cases'; setTimeout(() => openCase(d.case), 30); return; }

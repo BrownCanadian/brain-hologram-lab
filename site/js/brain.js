@@ -5,14 +5,26 @@ const B = BL.brain = { parts: [], on: {} };
 const st = B.st = {
   cmode: 'holo', sys: 'all', explode: 0, split: 0, cop: 1, slice: 'none', slicePos: 0.5,
   drag: false, labels: true, spin: false, sel: null, selArea: 0, hover: null, iso: null, hidden: new Set(),
-  focus: null, ghost: null, pathsOn: new Set(), puzzle: null, medial: false
+  focus: null, hostOnly: null, ghost: null, pathsOn: new Set(), puzzle: null, medial: false
 };
 const gs = (v, w) => Math.exp(-(v * v) / (w * w));
 const LOBES = ['frontal', 'parietal', 'temporal', 'occipital'];
-const AREA_IDS = [null, 'pfc', 'ofc', 'motor', 'somato', 'broca', 'wernicke', 'auditory', 'visual', 'ffa'];
-const AREA_COL = ['#000000', '#4f8cff', '#8ec5ff', '#ff6b6b', '#ffb84d', '#ff4fa3', '#b56bff', '#ffe066', '#4fe3a8', '#ff8a4c', '#000000'];
+const AREA_IDS = [null, 'pfc', 'ofc', 'motor', 'somato', 'broca', 'wernicke', 'auditory', 'visual', 'ffa',
+  'premotor', 'sma', 'dlpfc', 'vlpfc', 'vmpfc', 's2', 'ppc', 'ips', 'tpj', 'a2', 'phc', 'prc', 'v2', 'acc', 'vermis', 'paravermis', 'latcb', 'flocculus'];
+const AREA_COL = ['#000000', '#4f8cff', '#8ec5ff', '#ff6b6b', '#ffb84d', '#ff4fa3', '#b56bff', '#ffe066', '#4fe3a8', '#ff8a4c',
+  '#c8f560', '#6dffc8', '#5c5cff', '#2fe0ff', '#b08cff', '#ffdca8', '#e2b83c', '#fff2a8', '#ff9de2', '#c9a227', '#61d4ff', '#9cf0c0', '#2bb57f', '#ff5fa0', '#ffd166', '#5ee0c0', '#9b7bff', '#ff8fb1'];
+const A = Object.fromEntries(AREA_IDS.map((k, i) => [k, i]));
+/* selecting a parent area also lights its sub-areas */
+const AREA_GROUP = { pfc: ['pfc', 'dlpfc', 'vlpfc', 'vmpfc'], ppc: ['ppc', 'ips'] };
 BL.AREA.cols.value = AREA_COL.map(c => new T.Color(c));
 B.AREA_IDS = AREA_IDS;
+B.areasOn = new Set();
+B.setAreas = (ids = []) => {
+  const on = new Set();
+  ids.forEach(id => (AREA_GROUP[id] || [id]).forEach(k => { if (A[k]) on.add(k); }));
+  B.areasOn = on;
+  const v = BL.AREA.on.value; v.fill(0); on.forEach(k => v[A[k]] = 1);
+};
 const HOLO = '#5ad6e6', FUNC = '#2c6570';
 const LOBE_COL = { frontal: '#4f8cff', parietal: '#ffcf4a', temporal: '#4fd18b', occipital: '#ff6b6b', insula: '#ff9f43' };
 const COL = {
@@ -20,7 +32,8 @@ const COL = {
   hippocampus: '#ff8fb8', amygdala: '#ff5f8f', fornix: '#ffc4dc', cingulate: '#ff9fc3',
   caudate: '#7aa7ff', putamen: '#5b8cff', pallidus: '#b4cbff', accumbens: '#ffa45c', snigra: '#ff7a45', vta: '#ffb05c',
   midbrain: '#6fd6c2', pons: '#62c9b6', medulla: '#58b9a6', reticular: '#d8ff8a', spinal: '#55ad9c', cerebellum: '#c3a0ff',
-  callosum: '#eef8ff', ventricles: '#3fa9ff', olfactory: '#ffd86b', optic: '#f0f6ff', raphe: '#b892ff', coeruleus: '#ffd23f', basalis: '#4fe3a8'
+  callosum: '#eef8ff', ventricles: '#3fa9ff', olfactory: '#ffd86b', optic: '#f0f6ff', raphe: '#b892ff', coeruleus: '#ffd23f', basalis: '#4fe3a8',
+  scoll: '#8ff0ff', icoll: '#ffe27a', cochlear: '#ffc46b', stn: '#ff6fd1'
 };
 const STEMSHELL = new Set(['midbrain', 'pons', 'medulla']);
 let scene, camera, controls, root, projector, slicePlane, sliceMesh, labelsEl, tipEl;
@@ -81,21 +94,33 @@ function lobeOf(x, y, z) {
 function areaOf(x, y, z, lobe, left) {
   const dc = z - csZ(y), ys = syY(z);
   if (lobe === 0) {
-    if (dc >= 0 && dc < 0.15 && x > 0.06 && y > ys) return 3;
-    if (left && x > 0.55 && z > 0.24 && z < 0.58 && y > ys - 0.02 && y < ys + 0.2) return 5;
-    if (y < 0.0 && z > 0.42) return 2;
-    if (z > 0.45 && y > 0.0 && x > 0.2) return 1;
+    if (dc >= 0 && dc < 0.15 && x > 0.06 && y > ys) return A.motor;
+    if (left && x > 0.55 && z > 0.24 && z < 0.58 && y > ys - 0.02 && y < ys + 0.2) return A.broca;
+    if (dc >= 0.15 && dc < 0.33 && y > ys + 0.03) return x < 0.27 ? (y > 0.22 ? A.sma : 0) : A.premotor;
+    if (x < 0.14 && z > 0.4 && y < 0.26) return A.vmpfc;
+    if (y < 0.0 && z > 0.42) return A.ofc;
+    if (z > 0.4 && x > 0.42 && y < 0.2) return A.vlpfc;
+    if (z > 0.42 && x > 0.3 && y >= 0.2) return A.dlpfc;
+    if (z > 0.45 && y > 0.0) return A.pfc;
     return 0;
   }
-  if (lobe === 1) return (dc < 0 && dc > -0.15 && x > 0.06 && y > ys) ? 4 : 0;
+  if (lobe === 1) {
+    if (dc < 0 && dc > -0.15 && x > 0.06 && y > ys) return (x > 0.5 && y < ys + 0.09) ? A.s2 : A.somato;
+    if (x > 0.45 && z < -0.32 && z > -0.78 && y < ys + 0.2) return A.tpj;
+    if (dc <= -0.15 && x > 0.12) return (x > 0.6 && x < 0.71 && y > ys + 0.2) ? A.ips : A.ppc;
+    return 0;
+  }
   if (lobe === 2) {
     const dy = ys - y;
-    if (left && x > 0.55 && z < -0.2 && z > -0.62 && dy < 0.17) return 6;
-    if (x > 0.55 && z > -0.22 && z < 0.2 && dy < 0.12) return 7;
-    if (y < -0.3 && z < -0.08 && z > -0.62 && x > 0.25 && x < 0.74) return 9;
+    if (left && x > 0.55 && z < -0.2 && z > -0.62 && dy < 0.17) return A.wernicke;
+    if (x > 0.55 && z > -0.22 && z < 0.2 && dy < 0.12) return A.auditory;
+    if (x > 0.5 && z > -0.5 && z < 0.42 && dy < 0.21) return A.a2;
+    if (y < -0.3 && z < -0.08 && z > -0.62 && x > 0.33 && x < 0.74) return A.ffa;
+    if (x < 0.33 && y < -0.12 && z <= -0.06 && z > -0.66) return A.phc;
+    if (x < 0.36 && y < -0.12 && z > -0.06) return A.prc;
     return 0;
   }
-  return (z < -1.0 || (x < 0.12 && Math.abs(y - 0.04) < 0.12)) ? 8 : 0;
+  return (z < -1.0 || (x < 0.12 && Math.abs(y - 0.04) < 0.12)) ? A.visual : A.v2;
 }
 function buildHemi(level) {
   const ico = BL.icosphere(level), u = ico.pos, n = u.length / 3, P = new Float32Array(n * 3);
@@ -144,9 +169,10 @@ function cortexParts(H, side) {
   return out;
 }
 function cerebellum(level) {
-  const ico = BL.icosphere(level), u = ico.pos, n = u.length / 3, P = new Float32Array(n * 3), cav = new Float32Array(n);
+  const ico = BL.icosphere(level), u = ico.pos, n = u.length / 3, P = new Float32Array(n * 3), cav = new Float32Array(n), ar = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
+    const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2], ax = Math.abs(ux * 0.6);
+    ar[i] = (uz > 0.3 && uy < -0.15 && ax > 0.2 && ax < 0.42) ? A.flocculus : ax < 0.07 ? A.vermis : ax < 0.2 ? A.paravermis : A.latcb;
     let x = ux * 0.6, y = uy * (uy > 0 ? 0.19 : 0.27), z = uz * 0.37;
     z -= 0.16 * gs(x, 0.17) * ss(0.0, 0.5, uz);
     y -= 0.04 * gs(x, 0.2) * (uy < 0 ? 1 : 0);
@@ -157,7 +183,7 @@ function cerebellum(level) {
     cav[i] = Math.min(1, crease * 0.9 + verm);
   }
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aCav', new T.BufferAttribute(cav, 1));
+  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aCav', new T.BufferAttribute(cav, 1)); g.setAttribute('aArea', new T.BufferAttribute(ar, 1));
   g.setIndex(new T.BufferAttribute(ico.idx, 1)); g.computeVertexNormals();
   return g;
 }
@@ -180,7 +206,8 @@ function defs(hi) {
   both('hippocampus', (s, f) => tb([[0.29, -0.25, 0.08], [0.3, -0.22, -0.05], [0.27, -0.15, -0.2], [0.2, -0.04, -0.32], [0.13, 0.04, -0.36]].map(f), { r: t => 0.024 + 0.04 * (1 - t) + (t < 0.25 ? 0.008 * Math.sin(t * 60) : 0), seg: 60, rad: 12 }));
   both('amygdala', s => BL.blob([0.285 * s, -0.245, 0.19], [0.052, 0.048, 0.058], { bump: 0.08 }));
   both('fornix', (s, f) => tb([[0.13, 0.04, -0.36], [0.09, 0.17, -0.3], [0.05, 0.24, -0.12], [0.035, 0.21, 0.08], [0.03, 0.08, 0.11], [0.025, -0.06, 0.02], [0.022, -0.1, -0.01]].map(f), { r: () => 0.016, seg: 60, rad: 8 }));
-  both('cingulate', (s, f) => tb([[0.05, 0.1, 0.56], [0.05, 0.3, 0.56], [0.05, 0.48, 0.3], [0.05, 0.53, -0.05], [0.05, 0.46, -0.38], [0.05, 0.28, -0.6], [0.05, 0.08, -0.58]].map(f), { axis: [1, 0, 0], sn: 0.5, r: t => 0.055 * (0.6 + 0.4 * Math.sin(Math.PI * t)), seg: 70, rad: 12 }), { split: true });
+  const accTag = g => { const p = g.attributes.position.array, a = new Float32Array(p.length / 3); for (let i = 0; i < a.length; i++) a[i] = p[i * 3 + 2] > 0.06 ? A.acc : 0; g.setAttribute('aArea', new T.BufferAttribute(a, 1)); return g; };
+  both('cingulate', (s, f) => accTag(tb([[0.05, 0.1, 0.56], [0.05, 0.3, 0.56], [0.05, 0.48, 0.3], [0.05, 0.53, -0.05], [0.05, 0.46, -0.38], [0.05, 0.28, -0.6], [0.05, 0.08, -0.58]].map(f), { axis: [1, 0, 0], sn: 0.5, r: t => 0.055 * (0.6 + 0.4 * Math.sin(Math.PI * t)), seg: 70, rad: 12 })), { split: true });
   add('callosum', 'callosum', null, tb([[0, 0.06, 0.36], [0, 0.17, 0.46], [0, 0.31, 0.34], [0, 0.37, 0.08], [0, 0.36, -0.18], [0, 0.3, -0.4], [0, 0.2, -0.48]], { axis: [1, 0, 0], sn: 5, r: t => 0.026 + 0.022 * gs(t - 0.12, 0.08) + 0.034 * gs(t - 0.96, 0.09), seg: 70, rad: 14 }));
   const lv = [[0.1, 0.17, 0.36], [0.12, 0.24, 0.18], [0.12, 0.27, -0.05], [0.14, 0.22, -0.28], [0.2, 0.1, -0.42], [0.28, -0.04, -0.38], [0.31, -0.15, -0.2], [0.32, -0.2, 0.0]];
   add('ventricles', 'ventricles', null, BL.merge([tb(lv, { r: t => 0.022 + 0.014 * Math.sin(Math.PI * t), seg: 60, rad: 10 }), tb(lv.map(m), { r: t => 0.022 + 0.014 * Math.sin(Math.PI * t), seg: 60, rad: 10 }),
@@ -189,8 +216,11 @@ function defs(hi) {
   const on = [[0.22, -0.125, 0.74], [0.13, -0.135, 0.45], [0.04, -0.14, 0.22]], ot = [[0.04, -0.135, 0.18], [0.12, -0.11, 0.04], [0.18, -0.05, -0.15]];
   add('optic', 'optic', null, BL.merge([tb(on, { r: () => 0.018, seg: 24, rad: 8 }), tb(on.map(m), { r: () => 0.018, seg: 24, rad: 8 }), BL.blob([0, -0.14, 0.2], [0.07, 0.016, 0.035], { level: 2 }),
     tb(ot, { r: () => 0.015, seg: 24, rad: 8 }), tb(ot.map(m), { r: () => 0.015, seg: 24, rad: 8 })]));
-  add('midbrain', 'midbrain', null, BL.merge([tb([[0, 0.03, -0.17], [0, -0.08, -0.19], [0, -0.2, -0.2]], { r: t => 0.125 - 0.012 * t, seg: 16, rad: 20 }),
-    ...[[0.045, -0.02], [-0.045, -0.02], [0.045, -0.1], [-0.045, -0.1]].map(p => BL.blob([p[0], p[1], -0.29], [0.032, 0.03, 0.03], { level: 2 }))]));
+  add('midbrain', 'midbrain', null, tb([[0, 0.03, -0.17], [0, -0.08, -0.19], [0, -0.2, -0.2]], { r: t => 0.125 - 0.012 * t, seg: 16, rad: 20 }));
+  both('scoll', s => BL.blob([0.045 * s, -0.02, -0.29], [0.032, 0.03, 0.03], { level: 2 }));
+  both('icoll', s => BL.blob([0.045 * s, -0.1, -0.29], [0.03, 0.028, 0.028], { level: 2 }));
+  both('cochlear', s => BL.blob([0.098 * s, -0.42, -0.21], [0.022, 0.03, 0.022], { level: 2 }));
+  both('stn', s => BL.blob([0.115 * s, -0.055, -0.07], [0.034, 0.017, 0.03], { rot: [0, 0.4 * s, 0], level: 2 }));
   add('pons', 'pons', null, BL.blob([0, -0.32, -0.12], [0.16, 0.125, 0.14], { bump: 0.03, fn: (q) => { if (q.z < 0) q.z *= 0.75; } }));
   add('medulla', 'medulla', null, tb([[0, -0.42, -0.17], [0, -0.56, -0.19], [0, -0.72, -0.22]], { r: t => 0.1 - 0.028 * t, seg: 16, rad: 18 }));
   add('spinal', 'spinal', null, tb([[0, -0.72, -0.22], [0, -0.9, -0.235], [0, -1.12, -0.25]], { r: t => 0.07 - 0.008 * t, seg: 16, rad: 16 }));
@@ -238,7 +268,48 @@ function pathDefs() {
       return [{ p: ips, c: L }, { p: con, c: R }, { p: ips.map(m), c: R }, { p: con.map(m), c: L }];
     })(),
     motor: both([[-0.25, 0.8, -0.02], [-0.45, 0.7, 0.05], [-0.7, 0.42, 0.12]].map(s => ({ p: [s, [s[0] * 0.55, s[1] * 0.45, 0.0], [-0.2, 0.12, -0.02], [-0.08, -0.08, -0.12], [-0.06, -0.32, -0.08], [-0.04, -0.58, -0.12], [0.0, -0.68, -0.17], [0.04, -0.76, -0.21], [0.045, -1.1, -0.245]] }))),
+    ...courseDefs(m, both),
     papez: both([{ closed: true, p: [[0.27, -0.17, -0.12], [0.16, 0.0, -0.34], [0.08, 0.18, -0.28], [0.04, 0.23, -0.1], [0.03, 0.17, 0.08], [0.025, 0.0, 0.06], [0.024, -0.09, -0.01], [0.06, 0.06, -0.03], [0.08, 0.15, -0.04], [0.06, 0.35, 0.0], [0.05, 0.48, -0.05], [0.05, 0.42, -0.4], [0.08, 0.2, -0.55], [0.2, -0.05, -0.4], [0.27, -0.15, -0.22]] }])
+  };
+}
+/* circuits from the PSYC 351D units; cortical ends sit on the real surface of each area */
+function courseDefs(m, both) {
+  const AP = (id, side = 'r', k = 1.04) => { const p = B.areaPos[id + '|' + side] || [0.5, 0.3, 0]; return [p[0] * k, (p[1] - 0.05) * k + 0.05, p[2] * k]; };
+  const sides = fn => [...fn('r', p => p), ...fn('l', m)];
+  const G = '#6dff8a', R = '#ff6b6b', W = '#dff6ff', Y = '#ffe27a', P = '#ff5f8f', Bl = '#7fc8ff';
+  return {
+    touch: sides((sd, f) => [
+      { p: [[0.03, -1.1, -0.245], [0.03, -0.8, -0.23], [0, -0.56, -0.2], [-0.04, -0.36, -0.18], [-0.08, -0.12, -0.15], [-0.1, 0.05, -0.14], [-0.26, 0.32, -0.1]].map(f).concat([AP('somato', sd === 'r' ? 'l' : 'r')]) },
+      { p: [AP('somato', sd === 'r' ? 'l' : 'r'), AP('s2', sd === 'r' ? 'l' : 'r')] }]),
+    hearing: sides((sd, f) => [
+      { p: [[0.5, -0.43, -0.18], [0.3, -0.43, -0.2], [0.1, -0.42, -0.21], [0.07, -0.3, -0.25], [0.05, -0.1, -0.29], [0.13, 0.0, -0.22], [0.38, 0.02, -0.08]].map(f).concat([AP('auditory', sd)]) },
+      { p: [[0.1, -0.42, -0.21], [0.0, -0.3, -0.26], [-0.05, -0.1, -0.29]].map(f) },
+      { p: [AP('auditory', sd), AP('a2', sd)] }]),
+    taste: sides((sd, f) => [
+      { p: [[0.2, -0.62, 0.06], [0.06, -0.5, -0.16], [0.06, -0.22, -0.15], [0.08, 0.05, -0.08], [0.4, 0.05, 0.03], [0.68, 0.04, 0.06]].map(f) },
+      { p: [[0.68, 0.04, 0.06], [0.5, -0.06, 0.4]].map(f).concat([AP('ofc', sd)]) }]),
+    smell: sides((sd, f) => [
+      { p: [[0.075, -0.118, 0.92], [0.11, -0.1, 0.5], [0.2, -0.19, 0.3], [0.27, -0.23, 0.2]].map(f) },
+      { p: [[0.11, -0.1, 0.5], [0.06, -0.08, 0.22], [0.02, -0.05, 0.05]].map(f) },
+      { p: [[0.27, -0.23, 0.2], [0.3, -0.14, 0.45]].map(f).concat([AP('ofc', sd)]) }]),
+    basal: sides((sd, f) => [
+      { c: G, p: [AP('motor', sd), ...[[0.38, 0.32, 0.12], [0.28, 0.07, 0.07], [0.175, 0.035, 0.04], [0.13, 0.06, -0.04], [0.1, 0.09, -0.1]].map(f)] },
+      { c: R, p: [AP('premotor', sd), ...[[0.4, 0.3, 0.16], [0.28, 0.06, 0.09], [0.228, 0.03, 0.05], [0.17, -0.04, -0.02], [0.115, -0.055, -0.07], [0.16, 0.0, 0.0], [0.175, 0.03, 0.035]].map(f)] },
+      { c: W, p: [...[[0.1, 0.09, -0.1], [0.2, 0.3, -0.02], [0.4, 0.55, 0.02]].map(f), AP('motor', sd)] },
+      { c: Y, p: [[0.075, -0.1, -0.15], [0.18, -0.03, -0.05], [0.26, 0.03, 0.04]].map(f) }]),
+    stress: [
+      { c: '#ffc44d', p: [[0, -0.04, 0.04], [0, -0.12, 0.08], [0, -0.2, 0.12], [0.0, -0.42, 0.18], [0.05, -0.8, 0.12], [0.08, -1.2, 0.0]] },
+      { c: R, p: [[0.01, -0.05, 0.02], [0.02, -0.25, -0.15], [0.02, -0.55, -0.2], [0.03, -1.15, -0.25]] },
+      { c: Bl, p: [[-0.08, -1.2, 0.05], [-0.07, -0.6, 0.12], [-0.05, -0.2, 0.1], [-0.02, -0.05, 0.04]] },
+      { c: Bl, p: [[-0.07, -0.6, 0.12], [-0.2, -0.32, 0.02], [-0.28, -0.2, -0.12]] }],
+    fear: sides((sd, f) => [
+      { c: P, p: [[0.1, 0.05, -0.1], [0.2, -0.1, 0.05], [0.28, -0.235, 0.18]].map(f) },
+      { c: Bl, p: [...[[0.1, 0.05, -0.1], [0.35, 0.22, -0.35]].map(f), AP('v2', sd), ...[[0.5, -0.12, -0.3], [0.3, -0.2, -0.08], [0.285, -0.235, 0.15]].map(f)] },
+      { c: Y, p: [[0.27, -0.24, 0.19], [0.12, -0.12, 0.1], [0.02, -0.05, 0.04]].map(f) },
+      { c: Y, p: [[0.27, -0.24, 0.19], [0.12, -0.2, -0.05], [0.03, -0.22, -0.2]].map(f) }]),
+    attention: [
+      ...sides((sd, f) => [{ c: Bl, p: [AP('dlpfc', sd, 1.06), AP('premotor', sd, 1.07), AP('ips', sd, 1.06)] }]),
+      { c: '#ff9de2', p: [AP('tpj', 'r', 1.06), AP('a2', 'r', 1.07), AP('vlpfc', 'r', 1.06)] }]
   };
 }
 const PW = {};
@@ -340,17 +411,18 @@ B.init = () => {
   const H = buildHemi(hi ? 6 : 5);
   const list = [...cortexParts(H, 'r'), ...cortexParts(H, 'l'), ...defs(hi)];
   /* area label anchors (assembled positions) */
-  const areaAnchor = {};
-  list.filter(d => d.cortex && d.geo.attributes.aArea).forEach(d => {
+  const areaAnchor = {}, sideOf = (d, x) => d.side || (x < 0 ? 'l' : 'r');
+  list.filter(d => d.geo.attributes.aArea).forEach(d => {
     const a = d.geo.attributes.aArea.array, p = d.geo.attributes.position.array;
-    for (let i = 0; i < a.length; i++) { const id = a[i] | 0; if (!id) continue; const k = AREA_IDS[id] + '|' + d.side, o = areaAnchor[k] || (areaAnchor[k] = { x: 0, y: 0, z: 0, n: 0 }); o.x += p[i * 3]; o.y += p[i * 3 + 1]; o.z += p[i * 3 + 2]; o.n++; }
+    for (let i = 0; i < a.length; i++) { const id = a[i] | 0; if (!id) continue; const k = AREA_IDS[id] + '|' + sideOf(d, p[i * 3]), o = areaAnchor[k] || (areaAnchor[k] = { x: 0, y: 0, z: 0, n: 0 }); o.x += p[i * 3]; o.y += p[i * 3 + 1]; o.z += p[i * 3 + 2]; o.n++; }
   });
   /* snap each centroid to the nearest surface vertex of that area, and remember which lobe it sits in */
-  for (const k in areaAnchor) { const o = areaAnchor[k]; o.x /= o.n; o.y /= o.n; o.z /= o.n; o.bd = 1e9; }
-  list.filter(d => d.cortex && d.geo.attributes.aArea).forEach(d => {
+  const SNAP_BIAS = { vermis: [0, 0.06, -0.4], paravermis: [0, 0.06, -0.4], latcb: [0, 0.06, -0.4] };
+  for (const k in areaAnchor) { const o = areaAnchor[k], sb = SNAP_BIAS[k.split('|')[0]] || [0, 0, 0]; o.x = o.x / o.n + sb[0]; o.y = o.y / o.n + sb[1]; o.z = o.z / o.n + sb[2]; o.bd = 1e9; }
+  list.filter(d => d.geo.attributes.aArea).forEach(d => {
     const a = d.geo.attributes.aArea.array, p = d.geo.attributes.position.array;
     for (let i = 0; i < a.length; i++) {
-      const id = a[i] | 0; if (!id) continue; const o = areaAnchor[AREA_IDS[id] + '|' + d.side];
+      const id = a[i] | 0; if (!id) continue; const o = areaAnchor[AREA_IDS[id] + '|' + sideOf(d, p[i * 3])];
       const dd = (p[i * 3] - o.x) ** 2 + (p[i * 3 + 1] - o.y) ** 2 + (p[i * 3 + 2] - o.z) ** 2;
       if (dd < o.bd) { o.bd = dd; o.sx = p[i * 3]; o.sy = p[i * 3 + 1]; o.sz = p[i * 3 + 2]; o.part = d.id; }
     }
@@ -367,7 +439,7 @@ B.init = () => {
       color: new T.Color(color), drag: new T.Vector3(), op: 1, hi: 0, flash: 0, radius: d.geo.boundingSphere.radius, ex: new T.Vector3(), sp: new T.Vector3() };
     const s = d.side === 'r' ? 1 : d.side === 'l' ? -1 : 0, c = home.clone();
     if (d.cortex) p.ex.copy(c).sub(tmp.set(0, 0.05, 0)).normalize().multiplyScalar(d.base === 'insula' ? 0.12 : 0.62);
-    else if (['midbrain', 'pons', 'medulla', 'spinal', 'reticular', 'snigra', 'vta', 'raphe', 'coeruleus'].includes(d.base)) p.ex.set(0, -0.42, -0.06).addScaledVector(tmp.set(c.x, c.y + 0.3, c.z + 0.2), 0.35);
+    else if (['midbrain', 'pons', 'medulla', 'spinal', 'reticular', 'snigra', 'vta', 'raphe', 'coeruleus', 'scoll', 'icoll', 'cochlear'].includes(d.base)) p.ex.set(0, -0.42, -0.06).addScaledVector(tmp.set(c.x, c.y + 0.3, c.z + 0.2), 0.35);
     else if (d.base === 'cerebellum') p.ex.set(0, -0.34, -0.56);
     else if (d.base === 'pituitary') p.ex.set(0, -0.32, 0.16);
     else if (d.base === 'optic') p.ex.set(0, -0.26, 0.38);
@@ -380,7 +452,8 @@ B.init = () => {
   }
   B.byBase = byBase;
   B.areaAnchor = {};
-  for (const k in areaAnchor) { const o = areaAnchor[k]; const part = B.parts.find(p => p.id === o.part); B.areaAnchor[k] = { part, off: new T.Vector3(o.sx, o.sy, o.sz).sub(part.home) }; }
+  B.areaPos = {};
+  for (const k in areaAnchor) { const o = areaAnchor[k]; const part = B.parts.find(p => p.id === o.part); B.areaAnchor[k] = { part, off: new T.Vector3(o.sx, o.sy, o.sz).sub(part.home) }; B.areaPos[k] = [o.sx, o.sy, o.sz]; }
   pickables = B.parts.map(p => p.mesh);
   buildPaths();
   /* slice plane visual */
@@ -427,6 +500,7 @@ function targetOpacity(p) {
   if (st.iso && p.base !== st.iso) o = Math.min(o, 0.05);
   if (st.focus && !st.focus.has(p.base)) o = Math.min(o, p.cortex ? 0.1 : 0.14);
   if (st.pathsOn.size && p.cortex && !(st.focus && st.focus.has(p.base))) o = Math.min(o, 0.2);
+  if (p.cortex && st.hostOnly && st.hostOnly.has(p.base)) o = Math.min(o, 0.5);
   return o;
 }
 
@@ -444,7 +518,7 @@ B.update = dt => {
     const to = targetOpacity(p);
     p.op += (to - p.op) * ko;
     const sel = st.sel === p.base && !st.selArea, hov = st.hover === p.base;
-    const ht = sel ? 1 : (st.focus && st.focus.has(p.base)) ? (p.cortex ? 0.18 : 0.6) : hov ? 0.4 : 0;
+    const ht = sel ? 1 : (st.hostOnly && st.hostOnly.has(p.base)) ? 0 : (st.focus && st.focus.has(p.base)) ? (p.cortex ? 0.18 : 0.6) : hov ? 0.4 : 0;
     p.hi += (ht - p.hi) * ko;
     p.flash = Math.max(0, p.flash - dt * 1.5);
     const u = p.mat.uniforms;
@@ -470,7 +544,7 @@ function labelEl(i) {
 function updateLabels() {
   let used = 0;
   if (st.labels && BL.core.active === B) {
-    const W = BL.core.w, Hh = BL.core.h, cand = [];
+    const W = BL.core.w, Hh = BL.core.h, cand = [], fo = st.focus ? [...st.focus] : [];
     const cortexShown = B.parts.some(p => p.cortex && p.op > 0.55);
     const stemShown = B.parts.some(p => STEMSHELL.has(p.base) && p.op > 0.55);
     for (const base in byBase) {
@@ -480,35 +554,58 @@ function updateLabels() {
       if (!best) continue;
       const info = BL.S[base];
       if (!info) continue;
-      if (best.cover === 'cortex' && cortexShown && st.sel !== base) continue;
+      const lit = st.focus && st.focus.has(base) && !best.cortex;
+      if (best.cover === 'cortex' && cortexShown && st.sel !== base && !lit) continue;
       if (best.cover === 'stem' && (stemShown || cortexShown) && st.sel !== base) continue;
-      if (['raphe', 'coeruleus', 'reticular', 'vta', 'mammillary', 'pineal', 'basalis'].includes(base) && st.sel !== base && st.sys === 'all' && !(st.focus && st.focus.has(base))) continue;
+      if (['raphe', 'coeruleus', 'reticular', 'vta', 'mammillary', 'pineal', 'basalis', 'stn', 'scoll', 'icoll', 'cochlear'].includes(base) && st.sel !== base && st.sys === 'all' && !(st.focus && st.focus.has(base))) continue;
       if (st.cmode === 'func' && best.cortex && base !== 'insula') continue;
-      cand.push({ name: info.name, pos: best.mesh.position, sel: st.sel === base, d: bd, prio: st.sel === base ? 0 : (st.focus && st.focus.has(base)) ? 1 : 2 });
+      if (st.sel && AREA_HOST[st.sel] === base) continue;
+      if (st.hostOnly && st.hostOnly.has(base) && st.sel !== base) continue;
+      cand.push({ name: info.name, pos: best.mesh.position, sel: st.sel === base, d: bd, prio: st.sel === base ? 0 : (st.focus && st.focus.has(base)) ? 1 + fo.indexOf(base) * 0.01 : 2 });
     }
-    if (st.cmode === 'func' || (st.sel && BL.S[st.sel] && BL.S[st.sel].kind === 'area')) {
+    if (st.cmode === 'func' || B.areasOn.size) {
       for (const k in B.areaAnchor) {
-        const [id, side] = k.split('|'), a = B.areaAnchor[k];
-        if (st.cmode !== 'func' && id !== st.sel) continue;
-        if (a.part.op < 0.3 && st.sel !== id) continue;
+        const [id, side] = k.split('|'), a = B.areaAnchor[k], lit = B.areasOn.has(id);
+        if ((st.cmode !== 'func' || st.onlyLit) && !lit) continue;
+        if (a.part.op < (lit ? 0.05 : 0.3)) continue;
+        if (!BL.S[id]) continue;
         const pos = tmp2.copy(a.part.mesh.position).add(a.off).clone();
-        cand.push({ name: BL.S[id].name, pos, sel: st.sel === id, d: pos.distanceToSquared(camera.position), prio: st.sel === id ? 0 : 2, side });
+        const host = AREA_HOST[id];
+        if (host === 'cingulate' && cortexShown && !st.medial && st.split < 0.5 && st.ghost !== 'cortex' && st.sel !== id) continue;
+        if (host !== 'cingulate' && st.sel !== id) {
+          /* skip labels on the far side of an opaque surface */
+          const c = host === 'cerebellum' ? tmp.set(0, -0.44, -0.8) : tmp.set(side === 'l' ? -0.46 : 0.46, 0.15, -0.05);
+          c.add(a.part.mesh.position).sub(a.part.home);
+          const nx = pos.x - c.x, ny = pos.y - c.y, nz = pos.z - c.z, vx = camera.position.x - pos.x, vy = camera.position.y - pos.y, vz = camera.position.z - pos.z;
+          if (nx * vx + ny * vy + nz * vz < 0 && a.part.op > 0.55) continue;
+        }
+        cand.push({ name: BL.S[id].name, pos, sel: st.sel === id, d: pos.distanceToSquared(camera.position), prio: st.sel === id ? 0 : lit ? 1 : 2, side });
       }
     }
     cand.sort((a, b) => a.prio - b.prio || a.d - b.d);
     const placed = [];
+    const named = new Set();
     for (const c of cand) {
       if (used >= 18) break;
+      if (named.has(c.name)) continue;
       tmp.copy(c.pos).project(camera);
       if (tmp.z > 1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05) continue;
-      const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * Hh - 14;
-      const w = c.name.length * 7.4 + 18, h = 24, r = { x: x - w / 2, y: y - h, w, h };
-      if (placed.some(q => r.x < q.x + q.w + 4 && r.x + r.w + 4 > q.x && r.y < q.y + q.h + 2 && r.y + r.h + 2 > q.y)) continue;
-      placed.push(r);
+      const x = (tmp.x + 1) / 2 * W, ay = (1 - tmp.y) / 2 * Hh;
+      const w = c.name.length * 7.4 + 18, h = 24, lx = Math.max(4, Math.min(W - w - 4, x - w / 2));
+      const hit = r => placed.some(q => r.x < q.x + q.w + 4 && r.x + r.w + 4 > q.x && r.y < q.y + q.h + 2 && r.y + r.h + 2 > q.y);
+      /* above the point first; important labels may drop below it instead of vanishing */
+      const spots = [['up', { x: lx, y: ay - 14 - h, w, h }]];
+      if (c.prio < 2) spots.push(['dn', { x: lx, y: ay + 14, w, h }], ['lf', { x: x - 14 - w, y: ay - h / 2, w, h }], ['rt', { x: x + 14, y: ay - h / 2, w, h }]);
+      const spot = spots.find(([, q]) => q.x >= 4 && q.x + q.w <= W - 4 && q.y >= 0 && q.y + q.h <= Hh && !hit(q)) || (c.prio < 2 ? null : spots[0]);
+      if (!spot || hit(spot[1])) continue;
+      const [side, r] = spot;
+      placed.push(r); named.add(c.name);
       const el = labelEl(used++);
       el.firstChild.textContent = c.name;
       el.classList.toggle('sel', !!c.sel);
-      el.style.transform = `translate(${(x - w / 2) | 0}px,${(y - h) | 0}px)`;
+      ['dn', 'lf', 'rt'].forEach(k => el.classList.toggle(k, side === k));
+      el.lastChild.style.left = side === 'up' || side === 'dn' ? Math.max(6, Math.min(w - 6, x - r.x)) + 'px' : '';
+      el.style.transform = `translate(${lx | 0}px,${r.y | 0}px)`;
       el.style.display = '';
     }
   }
@@ -525,7 +622,7 @@ function pick(e) {
     if (!h.object.visible || p.op < 0.3) continue;
     if (st.slice !== 'none' && clipPlane.distanceToPoint(h.point) < 0) continue;
     let area = 0;
-    if (p.cortex && h.face && h.object.geometry.attributes.aArea) { const a = h.object.geometry.attributes.aArea; area = Math.round(a.getX(h.face.a)); }
+    if (h.face && h.object.geometry.attributes.aArea) { const a = h.object.geometry.attributes.aArea; area = Math.round(a.getX(h.face.a)); }
     return { part: p, area, point: h.point };
   }
   return null;
@@ -614,9 +711,9 @@ function flyTo(pos, target, dur = 0.9) {
   step();
 }
 const VIEWS = { left: [-4.9, 0.5, 0.9], right: [4.9, 0.5, 0.9], front: [0, 0.35, 5.0], back: [0, 0.5, -5.0], top: [0.01, 5.1, 0.25], bottom: [0, -4.7, 1.0], medial: [4.7, 0.35, 0.4], start: [-4.1, 1.1, 2.5] };
-B.view = (name, dur) => {
+B.view = (name, dur, k = 1) => {
   st.medial = name === 'medial';
-  const v = VIEWS[name] || VIEWS.start, f = B.fit();
+  const v = VIEWS[name] || VIEWS.start, f = B.fit() * k;
   flyTo(new T.Vector3(v[0] * f, v[1] * f, v[2] * f), new T.Vector3(0, -0.12, 0), dur);
   B.lastView = VIEWS[name] ? name : 'start';
 };
@@ -629,17 +726,26 @@ B.focusOn = base => {
 };
 B.select = (id, opts = {}) => {
   const info = id && BL.S[id];
-  st.sel = id; st.selArea = 0; BL.AREA.sel.value = -1; st.ghost = null;
+  st.sel = id; st.selArea = 0; st.ghost = null;
+  if (!opts.keepAreas) B.setAreas([]);
   if (!info) return;
-  if (info.kind === 'area') { st.sel = id; st.selArea = AREA_IDS.indexOf(id); BL.AREA.sel.value = st.selArea; if (opts.fly) flyArea(id); return; }
+  if (info.kind === 'area') {
+    st.selArea = A[id] || 0; B.setAreas([...(opts.keepAreas ? B.areasOn : []), id]);
+    const host = byBase[info.lobe] && byBase[info.lobe][0];
+    if (host && host.cover === 'cortex' && !st.puzzle) { if (opts.fly) { B.view('medial'); return; } if (st.cop > 0.3 && st.split < 0.5) st.ghost = 'cortex'; }
+    if (opts.fly) flyArea(id); return;
+  }
   const p = byBase[id] && byBase[id][0];
   if (p && p.cover === 'cortex' && st.cop > 0.3 && !st.puzzle && st.split < 0.5 && id !== 'insula') st.ghost = 'cortex';
   if (p && p.cover === 'stem' && !st.puzzle) st.ghost = 'stem';
   if (id === 'insula' && st.explode < 0.5 && opts.fly) B.on.explode && B.on.explode(0.75);
   if (opts.fly) B.focusOn(id);
 };
+const AREA_HOST = { acc: 'cingulate', vermis: 'cerebellum', paravermis: 'cerebellum', latcb: 'cerebellum', flocculus: 'cerebellum' };
+B.AREA_HOST = AREA_HOST;
 function flyArea(id) {
   const a = B.areaAnchor[id + '|l'] || B.areaAnchor[id + '|r']; if (!a) return;
+  if (AREA_HOST[id] === 'cerebellum') { const f = B.fit(); flyTo(new T.Vector3(-2.2 * f, (id === 'flocculus' ? -2.4 : 0.6) * f, (id === 'flocculus' ? 1.4 : -3.6) * f), new T.Vector3(0, -0.4, -0.6)); return; }
   const c = a.part.mesh.position.clone().add(a.off), out = c.clone().sub(tmp.set(0, -0.1, 0)).normalize();
   flyTo(c.clone().addScaledVector(out, 3.6 * B.fit()), new T.Vector3(c.x * 0.4, -0.1, c.z * 0.4));
 }
@@ -671,7 +777,7 @@ function buildGhost() {
 B.puzzleStart = () => {
   if (!ghostG) buildGhost();
   const r = BL.rng((Date.now() & 0xffff) + 1), list = B.parts.filter(p => PUZ.has(p.base));
-  st.explode = 0; st.split = 0; st.iso = null; st.focus = null; st.hidden.clear(); st.medial = false;
+  st.explode = 0; st.split = 0; st.iso = null; st.focus = null; st.hostOnly = null; st.hidden.clear(); st.medial = false;
   list.forEach((p, i) => {
     const a = (i / list.length) * Math.PI * 2 + r() * 0.3, d = (p.cortex ? 1.9 : 1.5) + r() * 0.2;
     const target = new T.Vector3(Math.cos(a) * d, -0.35 + r() * 0.9, Math.sin(a) * d * 0.75);

@@ -129,19 +129,21 @@ BL.prep = (g, extra = ['aCav', 'aArea']) => {
 BL.center = g => { g.computeBoundingBox(); const c = new THREE.Vector3(); g.boundingBox.getCenter(c); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere(); return c; };
 
 /* Hologram material shared by all brain parts */
-BL.AREA = { mode: { value: 0 }, sel: { value: -1 }, cols: { value: [] } };
+BL.AREA_N = 28;
+BL.AREA = { mode: { value: 0 }, on: { value: new Array(BL.AREA_N).fill(0) }, cols: { value: [] } };
 BL.TIME = { value: 0 };
 const VS = `
-uniform vec3 uAreaCols[11];
-uniform float uAreaMode, uAreaSel;
+uniform vec3 uAreaCols[28];
+uniform float uAreaOn[28];
+uniform float uAreaMode;
 attribute float aCav; attribute float aArea;
 varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vCav; varying vec3 vAC; varying float vAM; varying float vAS;
 #include <clipping_planes_pars_vertex>
 void main(){
   int id = int(aArea + 0.5);
-  vec3 ac = vec3(0.0);
-  for (int i = 1; i < 11; i++) { if (i == id) ac = uAreaCols[i]; }
-  vAC = ac; vAM = id > 0 ? uAreaMode : 0.0; vAS = (id > 0 && abs(aArea - uAreaSel) < 0.5) ? 1.0 : 0.0;
+  vec3 ac = vec3(0.0); float on = 0.0;
+  for (int i = 1; i < 28; i++) { if (i == id) { ac = uAreaCols[i]; on = uAreaOn[i]; } }
+  vAC = ac; vAM = id > 0 ? uAreaMode : 0.0; vAS = on;
   vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
   vN = normalize(normalMatrix * normal); vV = -mvPosition.xyz; vCav = aCav;
@@ -174,7 +176,7 @@ void main(){
   float sweep = exp(-pow((vW.y - (mod(uTime * 0.32, 3.2) - 1.45)) * 7.0, 2.0));
   col += uRimCol * (lines * 0.12 + sweep * 0.35) * uScan;
   col = mix(col, uHiCol * (0.55 + 0.6 * lam) * cav, uHi * mix(0.5, 0.75, uHolo) * pulse) + uHiCol * fr * uHi * 1.1;
-  col = mix(col, uHiCol * (0.6 + 0.6 * lam) * cav, vAS * 0.6 * pulse);
+  col = mix(col, mix(uHiCol, vAC * 1.3, vAM) * (0.6 + 0.6 * lam) * cav, vAS * 0.6 * pulse);
   col += vec3(uFlash);
   float a = uOpacity * mix(1.0, 0.32 + 0.68 * fr + 0.2 * lam, uHolo);
   a = max(a, max(uHi, vAS) * 0.85 * step(0.04, uOpacity));
@@ -185,7 +187,7 @@ BL.holoMat = (color, o = {}) => new THREE.ShaderMaterial({
     uTime: BL.TIME, uColor: { value: new THREE.Color(color) }, uRimCol: { value: new THREE.Color(o.rim || '#8ff4ff') },
     uHiCol: { value: new THREE.Color('#ff8a66') }, uOpacity: { value: 1 }, uRim: { value: o.rimK ?? 0.75 }, uHi: { value: 0 },
     uScan: { value: 1 }, uCut: { value: 0 }, uHolo: { value: 0 }, uFlash: { value: 0 },
-    uAreaMode: BL.AREA.mode, uAreaSel: BL.AREA.sel, uAreaCols: BL.AREA.cols
+    uAreaMode: BL.AREA.mode, uAreaOn: BL.AREA.on, uAreaCols: BL.AREA.cols
   },
   vertexShader: VS, fragmentShader: FS, transparent: true, side: THREE.DoubleSide, clipping: true
 });

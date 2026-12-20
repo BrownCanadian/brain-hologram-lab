@@ -8,11 +8,12 @@ An interactive, holographic 3D brain for psychology students. Dissect the brain,
 
 ## What's inside
 
-- **Explore:** 42 clickable brain structures, each with its function, location, effects of damage, linked disorders, a classic study and an exam tip. Explode the brain, split the hemispheres, slice it like an MRI, drag parts around, or try the Rebuild challenge. Switch on the dopamine, serotonin, norepinephrine and acetylcholine pathways (plus visual, motor and Papez circuits) to watch them flow.
+- **Explore:** 64 clickable brain structures and cortical areas, each with its function, location, effects of damage, linked disorders, a classic study and an exam tip. Explode the brain, split the hemispheres, slice it like an MRI, drag parts around, or try the Rebuild challenge. Switch on 15 animated pathways and circuits: dopamine, serotonin, norepinephrine and acetylcholine, the visual, motor, touch, hearing, taste and smell routes, the basal ganglia go/stop loops, the stress response, fear's low and high roads, the attention networks and the Papez circuit.
 - **Neuron:** send excitatory and inhibitory inputs, watch them sum to an action potential, compare myelinated and unmyelinated axons, and see the ion channels open.
 - **Synapse:** 7 neurotransmitters and 22 drugs (agonists, antagonists, reuptake blockers and more), with live counts of release, binding and clearance.
 - **Quiz:** find-it-on-the-brain questions plus concept questions. Your best score is saved in the browser.
 - **Cases:** 15 famous patients and disorders (H.M., Phineas Gage, Tan, split-brain patients, Parkinson's, schizophrenia and more) that light up the brain areas involved.
+- **PSYC 351D:** a study hub for Units 2.1 to 3.2 (sensation and perception, motor control, emotion, learning and memory, attention and executive control). Each unit has notes, key-study cards (question, method, IV, DV, results, conclusion) with a schematic of the result, the testable figures described in words, and a 10-question unit quiz. Opening anything lights up the matching areas and circuits on the brain. The notes are original study notes, not lecture slides.
 
 ![Synapse lab with cocaine blocking dopamine reuptake](screenshots/synapse.jpg)
 
@@ -102,6 +103,9 @@ site/                  the website (this is what gets deployed)
   index.html
   css/                 styles and self-hosted fonts
   js/data.js           all the study content: structures, neurotransmitters, drugs, cases, quiz questions
+  js/data-more.js      extra structures and circuits added for the PSYC 351D units
+  js/course-data.js    PSYC 351D notes, key studies, testable figures and unit quizzes
+  js/course.js         the PSYC 351D tab: reader, result charts, LTP steps, brain presets
   js/brain.js          the 3D brain, dissection tools and pathways
   js/neuron.js         the 3D neuron and action potential model
   js/synapse.js        the synapse simulation
@@ -111,7 +115,7 @@ desktop/               the Mac app wrapper (Electron)
 .github/workflows/     auto-deploy to GitHub Pages, and the Mac app build
 ```
 
-To change or add content (for example a new quiz question or case), edit `site/js/data.js`.
+To change or add content (for example a new quiz question or case), edit `site/js/data.js`. Course notes and unit quizzes live in `site/js/course-data.js`.
 
 ## Credits
 
